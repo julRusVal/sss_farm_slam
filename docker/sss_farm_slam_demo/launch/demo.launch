@@ -1,0 +1,102 @@
+<?xml version="1.0"?>
+<!--
+Headless sam_slam demo on a synthetic algae-farm survey.
+Parameters follow launch/experiments/iros_method_{1,2,3}.launch (IROS 2025 experiments); the rosbag,
+GPS/buoy map node, image-processing detector and RViz are replaced by farm_sim_node.py.
+  method:=1  one landmark per rope, rope detections batched by line (swath batching off: needs bag seq ids)
+  method:=2  one point landmark per rope detection with a rope-shaped prior (proposed)
+  method:=3  buoys only, rope detections not used
+-->
+<launch>
+    <arg name="method" default="2"/>
+    <arg name="output_dir"/>
+    <arg name="seed" default="0"/>
+    <arg name="real_time_factor" default="1.0"/>
+
+    <param name="use_sim_time" value="true"/>
+    <param name="robot_name" value="sam"/>
+    <param name="frame" value="map"/>
+    <param name="path_name" value="$(arg output_dir)"/>
+
+    <param name="dr_update_time" value="2.0"/>
+    <param name="detect_update_time" value="0.5"/>
+    <param name="camera_update_time" value="5.0"/>
+    <param name="sss_update_time" value="1.0"/>
+    <param name="sss_buffer_len" value="10"/>
+
+    <param name="simulated_data" value="False"/>
+    <param name="detector_seq_id_as_score" value="True"/>
+    <param name="record_ground_truth" value="True"/>
+    <param name="manual_associations" value="False"/>
+    <param name="simulated_detections" value="True"/>
+    <param name="rope_associations" value="True"/>
+    <param name="prioritize_buoy_detections" value="True"/>
+    <param name="da_distance_threshold" value="7.5"/>
+    <param name="da_m_distance_threshold" value="-1.0"/>
+    <param name="update_priors" value="False"/>
+    <param name="batch_by_swath" value="False"/>
+
+    <param name="prior_ang_sig_deg" value="10.0"/>
+    <param name="prior_dist_sig" value="10.0"/>
+    <param name="buoy_dist_sig" value="1"/>
+    <param name="odo_ang_sig_deg" value="0.5"/>
+    <param name="odo_dist_sig" value="0.1"/>
+    <param name="buoy_detect_ang_sig_deg" value="0.5"/>
+    <param name="buoy_detect_dist_sig" value=".25"/>
+    <param name="rope_cross_sig" value="1.0"/>
+
+    <group if="$(eval arg('method') == 1)">
+        <param name="use_rope_detections" value="True"/>
+        <param name="individual_rope_detections" value="False"/>
+        <param name="rope_batch_size" value="10"/>
+        <param name="rope_batch_by_line" value="True"/>
+        <param name="rope_batch_by_line_timeout" value="3"/>
+        <param name="detect_ang_sig_deg" value="25.0"/>
+        <param name="detect_dist_sig" value="15.0"/>
+        <param name="rope_along_sig" value="3.0"/>
+    </group>
+    <group if="$(eval arg('method') == 2)">
+        <param name="use_rope_detections" value="True"/>
+        <param name="individual_rope_detections" value="True"/>
+        <param name="rope_batch_size" value="0"/>
+        <param name="rope_batch_by_line" value="False"/>
+        <param name="rope_batch_by_line_timeout" value="3"/>
+        <param name="detect_ang_sig_deg" value="0.5"/>
+        <param name="detect_dist_sig" value="0.25"/>
+        <param name="rope_along_sig" value="15.0"/>
+    </group>
+    <group if="$(eval arg('method') == 3)">
+        <param name="use_rope_detections" value="False"/>
+        <param name="individual_rope_detections" value="True"/>
+        <param name="rope_batch_size" value="0"/>
+        <param name="rope_batch_by_line" value="False"/>
+        <param name="rope_batch_by_line_timeout" value="3"/>
+        <param name="detect_ang_sig_deg" value="0.5"/>
+        <param name="detect_dist_sig" value="0.25"/>
+        <param name="rope_along_sig" value="15.0"/>
+    </group>
+
+    <param name="verbose_listener_DRs" value="False"/>
+    <param name="verbose_listener_detections" value="False"/>
+    <param name="verbose_listener_sonars" value="False"/>
+    <param name="verbose_listener_buoys" value="True"/>
+    <param name="verbose_listener_cameras" value="False"/>
+    <param name="verbose_graph_update" value="False"/>
+    <param name="verbose_graph_rope_detections" value="False"/>
+    <param name="verbose_graph_rope_batching" value="False"/>
+    <param name="verbose_graph_buoy_detections" value="True"/>
+    <param name="verbose_graph_rope_associations" value="False"/>
+    <param name="verbose_graph_buoy_associations" value="False"/>
+
+    <node name="sam_slam_listener" pkg="sam_slam" type="sam_listener_online_slam_node.py" output="screen"/>
+
+    <node name="farm_sim" pkg="sss_farm_slam_demo" type="farm_sim_node.py" output="screen">
+        <param name="seed" value="$(arg seed)"/>
+        <param name="real_time_factor" value="$(arg real_time_factor)"/>
+    </node>
+
+    <node name="slam_evaluator" pkg="sss_farm_slam_demo" type="evaluate_node.py" output="screen" required="true">
+        <param name="output_dir" value="$(arg output_dir)"/>
+        <param name="method" value="method_$(arg method)"/>
+    </node>
+</launch>
